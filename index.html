@@ -639,7 +639,7 @@ function openSheet(c){
   $('#sheet').hidden=false;document.documentElement.classList.add('lock');drawSheet();$('#shB').scrollTop=0;
 }
 function drawSheet(){if(!SH)return;const b=$('#shB'),st=b.scrollTop;b.innerHTML=SH.body(SH.draft);b.scrollTop=st;live()}
-function closeSheet(){const c=SH;SH=null;$('#sheet').hidden=true;document.documentElement.classList.remove('lock');$('#shB').innerHTML='';if(c&&c.onClose)c.onClose();render()}
+function closeSheet(){const c=SH;SH=null;$('#sheet').hidden=true;document.documentElement.classList.remove('lock');$('#shB').innerHTML='';if(c&&c.onClose)c.onClose();render();setTimeout(()=>window.dispatchEvent(new Event('sheetclosed')),0)}
 const fid=p=>'f-'+String(p).replace(/[^a-zA-Z0-9]/g,'-');
 const inp=(p,v,a)=>`<input id="${fid(p)}" data-f="${p}" value="${esc(v)}" ${a||''}>`;
 const fld=(l,p,v,a,area)=>`<label class="fld"><span>${l}</span>${area?`<textarea id="${fid(p)}" data-f="${p}" rows="3">${esc(v)}</textarea>`:inp(p,v,a)}</label>`;
@@ -1090,7 +1090,17 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&SH)closeSheet()});
 addEventListener('online',()=>{online=true;for(const k in tries)tries[k]=0;pump();render()});
 addEventListener('offline',()=>{online=false;render()});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){online=navigator.onLine!==false;pump();ui.dDate=ui.dDate||today();render()}});
-if(STANDALONE&&'serviceWorker' in navigator&&(location.protocol==='https:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname))){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+if(STANDALONE&&'serviceWorker' in navigator&&(location.protocol==='https:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname))){
+  /* quando arriva una nuova versione dell'app la carica da sola, ma mai mentre stai compilando qualcosa */
+  const had=!!navigator.serviceWorker.controller;let upd=false;
+  const tryReload=()=>{if(upd&&!SH&&!IMCTL&&!(document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)))location.reload()};
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!had||upd)return;upd=true;tryReload()});
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')tryReload()});
+  window.addEventListener('sheetclosed',tryReload);document.addEventListener('focusout',()=>setTimeout(tryReload,500));
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')r.update().catch(()=>{})});
+  }).catch(()=>{});
+}
 if(STANDALONE&&navigator.storage&&navigator.storage.persist){navigator.storage.persist().catch(()=>{})}
 route();
 connect();

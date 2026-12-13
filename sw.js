@@ -1,9 +1,10 @@
 /* Diario palestra e dieta: cache offline dell'app */
-const C = 'diario-app-v2';
+const C = 'diario-app-v3';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png', './anthropic-sdk.js'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(C).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  /* cache: 'reload' scavalca la cache HTTP del browser, così una nuova versione arriva davvero */
+  e.waitUntil(caches.open(C).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -23,7 +24,7 @@ self.addEventListener('fetch', e => {
   e.respondWith(caches.open(C).then(async c => {
     const k = nav ? './index.html' : r;
     const hit = await c.match(k, { ignoreSearch: nav });
-    const net = fetch(r).then(res => {
+    const net = (font ? fetch(r) : fetch(u.href, { cache: 'no-cache' })).then(res => {
       if (res && (res.ok || res.type === 'opaque')) c.put(k, res.clone());
       return res;
     }).catch(() => null);
