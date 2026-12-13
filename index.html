@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <title>Diario palestra e dieta</title>
-<meta name="claude:search" content="App per iPhone dove inserire le schede di allenamento del coach, registrare i carichi di ogni serie e vedere le progressioni con grafici. Tiene traccia del peso corporeo e della circonferenza dell'addome superiore e inferiore. Contiene il piano alimentare della nutrizionista con calcolo delle calorie e dei macronutrienti per giorno, modificabile in base ai giorni di lavoro. Funziona anche offline una volta aggiunta alla schermata Home. Stile app iOS con barra rossa e tab in basso, simile a un diario di palestra.">
+<meta name="claude:search" content="App per iPhone dove inserire le schede di allenamento del coach (anche leggendole in automatico da una foto o da un PDF), registrare i carichi di ogni serie e vedere le progressioni con grafici. Tiene traccia del peso corporeo e della circonferenza dell'addome superiore e inferiore. Contiene il piano alimentare della nutrizionista con calcolo delle calorie e dei macronutrienti per giorno, modificabile in base ai giorni di lavoro. Legge da foto o PDF la scheda del coach e la dieta e le inserisce da sola. Funziona anche offline una volta aggiunta alla schermata Home. Stile app iOS con barra rossa e tab in basso, simile a un diario di palestra.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
@@ -458,7 +458,10 @@ function renderFoods(){
   setHTML($('#foodlist'),names.map(n=>`<option value="${esc(n)}"></option>`).join(''));
 }
 const emptyCard=(title,text,btns)=>`<div class="card empty"><h3>${title}</h3><p class="mini">${text}</p><div class="row">${btns}</div></div>`;
-const aiBtn=t=>SAMPLE?`<button class="ghost big" type="button" data-act="import" data-t="${t}">Importa con Claude (foto o testo)</button>`:'';
+const LSK='diario-chiave-api';
+const getKey=()=>{try{return localStorage.getItem(LSK)||''}catch(e){return ''}};
+const canAI=()=>!!SAMPLE||STANDALONE;
+const aiBtn=t=>canAI()?`<button class="pri big" type="button" data-act="import" data-t="${t}">Importa da foto o PDF</button>`:'';
 
 /* ----- Allenamento ----- */
 function getDraft(){try{return JSON.parse(localStorage.getItem(LSDR)||'null')}catch(e){return null}}
@@ -482,8 +485,8 @@ function rTrain(){
   const dr=getDraft();
   if(dr&&dr.d)b+=`<div class="card banner"><b>Allenamento non salvato</b><p>${esc(dr.d.dayName||'Allenamento')} · ${esc(fDL(dr.d.date))}</p><div class="row"><button class="pri" type="button" data-act="draft-resume">Riprendi</button><button class="ghost" type="button" data-act="draft-drop">Scarta</button></div></div>`;
   if(!p){
-    b+=emptyCard('Nessuna scheda','Crea la scheda a mano oppure falla trascrivere a Claude da una foto o dal messaggio del coach.',
-      `<button class="pri big" type="button" data-act="plan-new">Inserisci scheda</button>${aiBtn('plan')}<button class="ghost big" type="button" data-act="demo-on">Prova con dati di esempio</button>`);
+    b+=emptyCard('Nessuna scheda','Scegli una foto, uno screenshot o il PDF della scheda del coach: Claude legge giorni ed esercizi e li inserisce per te. Oppure creala a mano.',
+      `${aiBtn('plan')}<button class="${canAI()?'ghost':'pri'} big" type="button" data-act="plan-new">Inserisci a mano</button><button class="ghost big" type="button" data-act="demo-on">Prova con dati di esempio</button>`);
     setHTML($('#b-train'),b);return;
   }
   const pl=L.filter(l=>l.planId===p.id),days=p.days||[];
@@ -504,7 +507,7 @@ function rTrain(){
     return `<li><div><b>${esc(l.dayName||'Allenamento')}</b><small>${esc(cap(fD(l.date,{weekday:'short',day:'numeric',month:'short'})))} · ${ss.length} serie · ${f0(vol)} kg sollevati</small></div><button class="ghost sm" type="button" data-act="log-edit" data-id="${esc(l.id)}">Apri</button><button class="ib" type="button" data-act="log-del" data-id="${esc(l.id)}" aria-label="Elimina allenamento">×</button></li>`}).join('')}</ul></div>`
     :'<p class="mini">Quando salvi un allenamento compare qui, con serie e chili sollevati.</p>';
   b+=`<h2>Schede</h2><div class="card"><ul class="lst">${plans().map(q=>{const i=planInfo(q);return `<li><div><b>${esc(q.name||'Scheda')}</b>${q.id===p.id?'<span class="pr">Attiva</span>':''}<small>${esc(fD(q.start))} → ${esc(fD(i.end))} · ${i.weeks} settimane · ${(q.days||[]).length} giorni</small></div>${q.id!==p.id?`<button class="ghost sm" type="button" data-act="plan-on" data-id="${esc(q.id)}">Attiva</button>`:''}<button class="ghost sm" type="button" data-act="plan-dup" data-id="${esc(q.id)}">Duplica</button></li>`}).join('')}</ul>
-    <div class="row"><button class="pri" type="button" data-act="plan-new">Nuova scheda</button>${SAMPLE?'<button class="ghost" type="button" data-act="import" data-t="plan">Importa con Claude</button>':''}</div></div>`;
+    <div class="row"><button class="pri" type="button" data-act="plan-new">Nuova scheda</button>${canAI()?'<button class="ghost" type="button" data-act="import" data-t="plan">Importa da foto o PDF</button>':''}</div></div>`;
   setHTML($('#b-train'),b);
 }
 
@@ -599,8 +602,8 @@ function rDiet(){
   let h=top()+'<h1>Dieta</h1>';
   if(!T.length&&!dp.custom){
     setHTML($('#h-diet'),h+'<p class="sub">Inserisci il piano della nutrizionista: l\'app calcola calorie e macronutrienti di ogni giorno e ti lascia adattare i pasti ai turni di lavoro.</p>');
-    setHTML($('#b-diet'),emptyCard('Nessuna dieta inserita','Crea un piano giornaliero (es. «Giorno lavorativo», «Riposo») con i pasti e le grammature indicate dalla nutrizionista.',
-      `<button class="pri big" type="button" data-act="tpl-new">Inserisci piano giornaliero</button>${aiBtn('diet')}<button class="ghost big" type="button" data-act="demo-on">Prova con dati di esempio</button>`));
+    setHTML($('#b-diet'),emptyCard('Nessuna dieta inserita','Scegli una foto o il PDF della dieta della nutrizionista: Claude legge pasti, alimenti e grammature e calcola le calorie. Oppure inserisci a mano un piano giornaliero (es. «Giorno lavorativo», «Riposo»).',
+      `${aiBtn('diet')}<button class="${canAI()?'ghost':'pri'} big" type="button" data-act="tpl-new">Inserisci a mano</button><button class="ghost big" type="button" data-act="demo-on">Prova con dati di esempio</button>`));
     return;
   }
   const tk=dp.t&&num(dp.t.kcal),kp=tot.p*4,kc=tot.c*4,kf=tot.f*9,kt=kp+kc+kf||1;
@@ -622,7 +625,7 @@ function rDiet(){
   </article>`}).join('');
   b+=`<button class="ghost big" type="button" data-act="meal-add">+ Aggiungi un pasto a questo giorno</button>`;
   b+=`<h2>Piano della nutrizionista</h2>${T.map(t=>{const s=dayTot(t.meals);return `<div class="card"><div class="dh"><h3>${esc(t.name)}</h3><small>${f0(s.k)} kcal${num(t.kcal)?' · obiettivo '+f0(num(t.kcal)):''}</small></div><p class="mini" style="margin-top:4px">${(t.meals||[]).length} pasti: ${esc(byTime(t.meals).map(m=>m.name).join(', '))}</p><div class="row"><button class="ghost" type="button" data-act="tpl-edit" data-id="${esc(t.id)}">Modifica</button><button class="ghost" type="button" data-act="tpl-dup" data-id="${esc(t.id)}">Duplica</button></div></div>`}).join('')}
-   <div class="row" style="margin-top:0"><button class="pri" type="button" data-act="tpl-new">Nuovo piano giornaliero</button>${SAMPLE?'<button class="ghost" type="button" data-act="import" data-t="diet">Importa con Claude</button>':''}</div>
+   <div class="row" style="margin-top:0"><button class="pri" type="button" data-act="tpl-new">Nuovo piano giornaliero</button>${canAI()?'<button class="ghost" type="button" data-act="import" data-t="diet">Importa da foto o PDF</button>':''}</div>
    <h2>Settimana tipo</h2><div class="card"><p class="mini">Scegli il piano da seguire in ogni giorno della settimana (es. turni di lavoro, giorni di allenamento). Per una singola data usa «Tipo di giornata» qui sopra.</p>
    <div class="wm">${[1,2,3,4,5,6,0].map(n=>`<label><span>${WDL[n]}</span><select data-wm="${n}" id="wm-${n}">${T.map(t=>`<option value="${esc(t.id)}"${(week().map||{})[n]===t.id||(!items[(week().map||{})[n]]&&t===T[0])?' selected':''}>${esc(t.name)}</option>`).join('')}</select></label>`).join('')}</div></div>
    <p class="mini">Valori nutrizionali degli alimenti di base indicativi (medie per 100 g a crudo): se la nutrizionista indica valori diversi, modificali nel pasto.</p>`;
@@ -792,15 +795,76 @@ Regole: se la dieta prevede schemi diversi per giorni diversi (allenamento/ripos
 
 DIETA:
 `;
+const keyForm=imp=>`<p class="mini" style="margin:6px 0 12px">${imp?'Per leggere foto e PDF da questa app serve una chiave API di Claude, da inserire una volta sola. ':''}Creala su platform.claude.com (è un account separato dall'abbonamento Claude): ricarica qualche euro di credito, apri «API keys», tocca «Create key» e incollala qui. Resta salvata solo su questo iPhone.</p>
+  <label class="fld"><span>Chiave API</span><input id="ak" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-…"></label>
+  <button class="pri big" type="button" data-act="key-save">Salva chiave</button>`;
 function importSheet(type){
-  const imgs=!!IMG;
-  openSheet({title:type==='plan'?'Importa scheda':'Importa dieta',draft:{text:''},body:d=>`<p style="margin-bottom:12px">${type==='plan'?'Incolla il messaggio del coach':'Incolla il testo della dieta'}${imgs?' oppure allega foto o screenshot':''}. Claude la trascrive e tu la controlli prima di salvarla.</p>
-    ${fld('Testo','text',d.text,'',true)}
-    ${imgs?`<label class="fld"><span>Foto o screenshot (fino a ${IMG.maxCount})</span><input type="file" id="im-f" accept="${esc((IMG.mediaTypes||['image/jpeg','image/png']).join(','))}" multiple></label>`:''}
-    <button class="pri big" type="button" id="im-go" data-act="im-go" data-t="${type}">Trascrivi con Claude</button>
-    <p id="im-s" class="mini" aria-live="polite" style="margin-top:12px"></p>
-    <p class="mini" style="margin-top:12px">Usa il tuo account Claude: la prima volta ti verrà chiesto il permesso. Se la scheda è in PDF, fai uno screenshot delle pagine.</p>`});
-  const ta=$('#'+fid('text'));if(ta)ta.rows=8;
+  const api=STANDALONE,imgs=api||!!IMG,what=type==='plan'?'la scheda del coach':'la dieta della nutrizionista';
+  openSheet({title:type==='plan'?'Importa scheda':'Importa dieta',draft:{text:''},body:d=>`${api&&!getKey()?`<div class="card"><h3>Prima volta: chiave API</h3>${keyForm(true)}</div>`:''}
+    <p style="margin-bottom:12px">Scegli ${api?'una o più foto, screenshot o il PDF':'una o più foto o screenshot'} con ${what}. Claude ${type==='plan'?'legge giorni, esercizi, serie, ripetizioni, recuperi e note, poi li controlli e tocchi Salva.':'legge i pasti, gli alimenti e le grammature, calcola calorie e macronutrienti e crea i piani giornalieri.'}</p>
+    ${imgs?`<label class="fld"><span>${api?'Foto, screenshot o PDF':'Foto o screenshot (fino a '+IMG.maxCount+')'}</span><input type="file" id="im-f" accept="${api?'image/*,application/pdf,.pdf':esc((IMG.mediaTypes||['image/jpeg','image/png']).join(','))}" multiple></label>`:''}
+    ${fld('Oppure incolla il testo (facoltativo)','text',d.text,'',true)}
+    <button class="pri big" type="button" id="im-go" data-act="im-go" data-t="${type}">Leggi con Claude</button>
+    <button class="ghost big" type="button" id="im-stop" data-act="im-stop" hidden style="margin-top:8px">Interrompi</button>
+    <p id="im-s" aria-live="polite" style="margin-top:12px;font-weight:600"></p>
+    <p class="mini" style="margin-top:12px">${api?'Serve internet. Il file viene inviato solo a Claude (Anthropic) con la tua chiave; ogni lettura costa in genere pochi centesimi.':'Usa il tuo account Claude: la prima volta ti verrà chiesto il permesso. Per un PDF fai uno screenshot delle pagine.'}</p>`});
+}
+/* lettura con l'API di Claude (versione installata) */
+const SCH_PLAN={type:'object',additionalProperties:false,required:['name','coach','weeks','notes','days'],properties:{name:{type:'string'},coach:{type:'string'},weeks:{type:'integer'},notes:{type:'string'},
+  days:{type:'array',items:{type:'object',additionalProperties:false,required:['name','ex'],properties:{name:{type:'string'},
+    ex:{type:'array',items:{type:'object',additionalProperties:false,required:['name','sets','reps','rest','load','note'],properties:{name:{type:'string'},sets:{type:'string'},reps:{type:'string'},rest:{type:'string'},load:{type:'string'},note:{type:'string'}}}}}}}}};
+const SCH_DIET={type:'object',additionalProperties:false,required:['templates'],properties:{templates:{type:'array',items:{type:'object',additionalProperties:false,required:['name','kcal','meals'],properties:{name:{type:'string'},kcal:{type:'number'},
+  meals:{type:'array',items:{type:'object',additionalProperties:false,required:['name','time','note','items'],properties:{name:{type:'string'},time:{type:'string'},note:{type:'string'},
+    items:{type:'array',items:{type:'object',additionalProperties:false,required:['n','q','u','k','p','c','f'],properties:{n:{type:'string'},q:{type:'number'},u:{type:'string',enum:['g','ml','pz']},k:{type:'number'},p:{type:'number'},c:{type:'number'},f:{type:'number'}}}}}}}}}}}};
+let SDK=null,IMCTL=null;
+const b64=blob=>new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(',')[1]);fr.onerror=()=>rej(fr.error);fr.readAsDataURL(blob)});
+async function shrink(f){
+  const url=URL.createObjectURL(f);
+  try{const img=new Image();img.src=url;await img.decode();const s=Math.min(1,1568/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');
+    c.width=Math.round(img.naturalWidth*s);c.height=Math.round(img.naturalHeight*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    return b64(await new Promise(r=>c.toBlob(r,'image/jpeg',0.88)))}
+  finally{URL.revokeObjectURL(url)}
+}
+async function readWithClaude(type,files,text,signal,say){
+  say('Preparo i file…');
+  const content=[];
+  for(const f of files){
+    if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){if(f.size>20e6)throw{msg:'Il PDF è troppo grande (massimo 20 MB).'};content.push({type:'document',source:{type:'base64',media_type:'application/pdf',data:await b64(f)}})}
+    else if(/^image\//.test(f.type)||/\.(jpe?g|png|heic|heif|webp|gif)$/i.test(f.name)){let d;try{d=await shrink(f)}catch(e){throw{msg:'Non riesco ad aprire l\'immagine «'+f.name+'»: prova con uno screenshot.'}}content.push({type:'image',source:{type:'base64',media_type:'image/jpeg',data:d}})}
+    else throw{msg:'Formato non supportato («'+f.name+'»): usa foto, screenshot o PDF.'};
+  }
+  content.push({type:'text',text:(type==='plan'?P_PLAN:P_DIET).replace(/altrimenti null/g,'altrimenti 0').replace(/\n\n(SCHEDA|DIETA):\n$/,' Se un testo non è indicato usa "". Se ci sono più pagine o foto, uniscile in un unico risultato.\n\n$1:\n')+(text||'(vedi i file allegati)')});
+  say('Mi collego a Claude…');
+  try{if(!SDK)SDK=(await import('./anthropic-sdk.js')).default}catch(e){throw{msg:'Connessione assente: riprova quando hai rete.'}}
+  const client=new SDK({apiKey:getKey(),dangerouslyAllowBrowser:true});
+  say('Claude sta leggendo… di solito ci vuole meno di un minuto.');
+  const re=type==='plan'?/"sets"\s*:/g:/"n"\s*:/g;
+  try{
+    const stream=client.beta.messages.stream({model:'claude-opus-5-5',max_tokens:64000,betas:['server-side-fallback-2026-07-01'],fallbacks:'default',
+      output_config:{effort:'medium',format:{type:'json_schema',schema:type==='plan'?SCH_PLAN:SCH_DIET}},messages:[{role:'user',content}]},{signal});
+    stream.on('text',(d,snap)=>{const n=(snap.match(re)||[]).length;say(`Sto trascrivendo… ${n} ${type==='plan'?(n===1?'esercizio':'esercizi'):(n===1?'alimento':'alimenti')} finora`)});
+    const msg=await stream.finalMessage();
+    if(msg.stop_reason==='refusal')throw{code:'refused'};
+    if(msg.stop_reason==='max_tokens')throw{msg:'Il documento è troppo lungo: importane una parte alla volta.'};
+    const txt=msg.content.filter(x=>x.type==='text').map(x=>x.text).join('');
+    try{return JSON.parse(txt)}catch(e){throw{code:'invalid_json'}}
+  }catch(e){
+    if(e instanceof SDK.APIUserAbortError)throw{msg:'Lettura interrotta.'};
+    if(e instanceof SDK.AuthenticationError)throw{msg:'Chiave API non valida: controllala nelle impostazioni (ingranaggio).'};
+    if(e instanceof SDK.PermissionDeniedError)throw{msg:'Questa chiave non può usare Claude: controlla l\'account su platform.claude.com.'};
+    if(e instanceof SDK.RateLimitError)throw{msg:'Troppe richieste: riprova tra un minuto.'};
+    if(e instanceof SDK.BadRequestError)throw{msg:'Richiesta rifiutata: '+((e.error&&e.error.error&&e.error.error.message)||'controlla il file')+'. Se il credito è esaurito, ricaricalo su platform.claude.com.'};
+    if(e instanceof SDK.APIConnectionError)throw{msg:'Connessione assente o instabile: riprova quando hai rete.'};
+    if(e instanceof SDK.APIError)throw{msg:'Il servizio non ha risposto ('+(e.status||'errore')+'): riprova tra poco.'};
+    throw e;
+  }
+}
+function applyImport(type,r){
+  if(type==='plan'){const p=normPlan(r);if(!p.days.length)throw{msg:'Non ho trovato esercizi in questo file: prova con una foto più nitida.'};const n=p.days.reduce((a,d)=>a+d.ex.length,0);
+    closeSheet();planSheet(p,'Controlla la scheda');toast(`Trovati ${p.days.length} giorni e ${n} esercizi: controlla e tocca Salva`)}
+  else{const T=normTpls(r);if(!T.length)throw{msg:'Non ho trovato pasti in questo file: prova con una foto più nitida.'};saveFoods(T.flatMap(t=>t.meals));T.forEach(t=>put(t,true));
+    if(!items.week||!Object.keys(items.week.map||{}).length){const w={id:'week',kind:'week',map:{}};[0,1,2,3,4,5,6].forEach(n=>w.map[n]=T[0].id);put(w,true)}
+    closeSheet();ui.dDate=today();render();toast(`${T.length} ${T.length===1?'piano giornaliero importato':'piani giornalieri importati'}: controlla le grammature`)}
 }
 const sErr=c=>({not_granted:'Permesso negato: puoi sempre inserire i dati a mano.',rate_limited:'Troppe richieste: riprova tra qualche minuto.',image_rejected:'Immagine non valida: prova con un JPEG o PNG più piccolo.',invalid_json:'Non sono riuscito a leggere la risposta: riprova o semplifica il testo.',refused:'Claude non ha potuto elaborare questo contenuto.',session_expired:'Sessione scaduta: accedi di nuovo a Claude.',prompt_too_large:'Testo troppo lungo: incollane una parte alla volta.'}[c]||'Qualcosa è andato storto: riprova.');
 const S=v=>v==null?'':String(v);
@@ -823,6 +887,7 @@ function settingsSheet(){
     <div class="card"><h3>Backup</h3><p class="mini" style="margin:6px 0 12px">Una copia di schede, allenamenti, misure e dieta in un file .json. Serve anche per spostare i dati tra la versione in Claude e quella installata. ${(()=>{const d=lastBackup();return d==null?'Nessun backup fatto finora.':d===0?'Ultimo backup: oggi.':'Ultimo backup: '+d+(d===1?' giorno':' giorni')+' fa.'})()}</p>
       <button class="pri big" type="button" data-act="exp">Esporta backup</button>
       <label class="fld" style="margin-top:12px"><span>Ripristina da un backup</span><input type="file" id="imp" accept=".json,application/json"></label></div>
+    ${STANDALONE?`<div class="card"><h3>Lettura di foto e PDF</h3>${getKey()?`<p class="mini" style="margin:6px 0 12px">Chiave API salvata su questo iPhone (finisce con ${esc(getKey().slice(-4))}). Ogni lettura costa in genere pochi centesimi, addebitati sul tuo account platform.claude.com.</p><button class="ghost big" type="button" data-act="key-del">Rimuovi chiave</button>`:keyForm(false)}</div>`:''}
     <div class="card"><h3>Dati di esempio</h3><p class="mini" style="margin:6px 0 12px">Una scheda di 8 settimane, tre settimane di allenamenti, misure e due piani alimentari, per provare l'app.</p>
       ${demo?'<button class="ghost big" type="button" data-act="demo-off">Rimuovi i dati di esempio</button>':'<button class="ghost big" type="button" data-act="demo-on">Carica i dati di esempio</button>'}</div>
     ${STANDALONE&&!isInstalled()?'<div class="card"><h3>Installala su iPhone</h3><p class="mini" style="margin-top:6px">In Safari tocca Condividi e poi «Aggiungi alla schermata Home». Aprila sempre dall\'icona: così funziona anche senza rete e i dati restano al sicuro.</p></div>':''}
@@ -931,20 +996,31 @@ const A={
   'it-del':b=>{const p=b.dataset.p.replace(/\.$/,''),ix=+p.split('.').pop(),arr=getPath(SH.draft,p.replace(/\.\d+$/,''));arr.splice(ix,1);drawSheet()},
   /* import */
   import:b=>importSheet(b.dataset.t),
+  'im-stop':()=>{if(IMCTL)IMCTL.abort()},
   'im-go':async b=>{
-    const type=b.dataset.t,st=$('#im-s'),text=String(SH.draft.text||'').trim(),fl=$('#im-f'),files=fl?[...fl.files].slice(0,IMG?IMG.maxCount:0):[];
-    if(!SAMPLE)return;if(!text&&!files.length){st.textContent='Incolla il testo o scegli almeno una foto.';return}
-    b.disabled=true;st.textContent='Claude sta leggendo… può richiedere fino a un minuto.';
-    const opts={};if(files.length)opts.images=files;
+    const type=b.dataset.t,st=$('#im-s'),text=String(SH.draft.text||'').trim(),fl=$('#im-f'),files=fl?[...fl.files]:[],stop=$('#im-stop');
+    const say=m=>{if(st&&st.isConnected)st.textContent=m};
+    if(!text&&!files.length){say('Scegli una foto o un PDF, oppure incolla il testo.');return}
+    if(STANDALONE&&!getKey()){say('Prima inserisci e salva la chiave API qui sopra.');return}
+    if(STANDALONE&&navigator.onLine===false){say('Serve la connessione internet per leggere il file.');return}
+    b.disabled=true;
     try{
-      const r=await SAMPLE.json((type==='plan'?P_PLAN:P_DIET)+(text||'(vedi immagini allegate)'),opts);
-      if(type==='plan'){const p=normPlan(r);if(!p.days.length)throw{code:'invalid_json'};closeSheet();planSheet(p,'Controlla la scheda');toast('Controlla la scheda e tocca Salva')}
-      else{const T=normTpls(r);if(!T.length)throw{code:'invalid_json'};T.forEach(t=>put(t,true));
-        if(!items.week||!Object.keys(items.week.map||{}).length){const w={id:'week',kind:'week',map:{}};[0,1,2,3,4,5,6].forEach(n=>w.map[n]=T[0].id);put(w,true)}
-        closeSheet();ui.dDate=today();toast(`${T.length} ${T.length===1?'piano importato':'piani importati'}: controlla le grammature`)}
-    }catch(e){if(st)st.textContent=sErr(e&&e.code);if(e&&(e.code==='not_granted'||e.code==='sampling_disabled')){SAMPLE=null}}
-    finally{if(b.isConnected)b.disabled=false}
+      let r;
+      if(STANDALONE){IMCTL=new AbortController();if(stop)stop.hidden=false;r=await readWithClaude(type,files,text,IMCTL.signal,say)}
+      else{
+        if(!SAMPLE)return;
+        const im=files.filter(f=>/^image\//.test(f.type)).slice(0,IMG?IMG.maxCount:0);
+        if(!text&&!im.length){say('Qui puoi allegare solo immagini: per un PDF fai uno screenshot delle pagine.');return}
+        say('Claude sta leggendo… può richiedere fino a un minuto.');
+        const opts={};if(im.length)opts.images=im;
+        r=await SAMPLE.json((type==='plan'?P_PLAN:P_DIET)+(text||'(vedi immagini allegate)'),opts);
+      }
+      applyImport(type,r);
+    }catch(e){say(e&&e.msg?e.msg:sErr(e&&e.code));if(e&&(e.code==='not_granted'||e.code==='sampling_disabled'))SAMPLE=null}
+    finally{IMCTL=null;if(b.isConnected)b.disabled=false;if(stop&&stop.isConnected)stop.hidden=true}
   },
+  'key-save':()=>{const v=String(($('#ak')||{}).value||'').trim();if(!/^sk-ant-/.test(v)){toast('La chiave deve iniziare con sk-ant-');return}try{localStorage.setItem(LSK,v)}catch(e){}toast('Chiave salvata su questo iPhone');drawSheet()},
+  'key-del':()=>{try{localStorage.removeItem(LSK)}catch(e){}toast('Chiave rimossa');drawSheet()},
   /* impostazioni */
   exp:async()=>{
     const data=JSON.stringify({app:'diario-palestra-dieta',versione:1,esportato:new Date().toISOString(),items:Object.values(items)});
